@@ -1,0 +1,17 @@
+[
+  { "name": "city", "type": "string", "comment": "City slug, e.g. cape_town" },
+  { "name": "city_name", "type": "string", "comment": "Display name" },
+  { "name": "province", "type": "string", "comment": "South African province" },
+  { "name": "latitude", "type": "double", "comment": "Requested latitude" },
+  { "name": "longitude", "type": "double", "comment": "Requested longitude" },
+  { "name": "elevation_m", "type": "double", "comment": "Elevation of the model grid cell, metres" },
+  { "name": "observed_at", "type": "timestamp", "comment": "Start of the hour, South African time (UTC+2), stored without a zone" },
+  { "name": "hour", "type": "int", "comment": "Hour of day, 0 to 23, South African time" },
+  { "name": "temperature_c", "type": "double", "comment": "Air temperature at 2 m, degrees Celsius" },
+  { "name": "relative_humidity_pct", "type": "double", "comment": "Relative humidity at 2 m, percent" },
+  { "name": "precipitation_mm", "type": "double", "comment": "Rain and snow in the preceding hour, mm" },
+  { "name": "cloud_cover_pct", "type": "double", "comment": "Total cloud cover, percent" },
+  { "name": "wind_speed_kmh", "type": "double", "comment": "Wind speed at 10 m, km/h" },
+  { "name": "shortwave_radiation_wm2", "type": "double", "comment": "Mean solar radiation over the preceding hour, W/m2" },
+  { "name": "ingested_at", "type": "timestamp", "comment": "When the Lambda fetched the data, UTC" }
+]
