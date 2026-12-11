@@ -1,0 +1,7 @@
+# Copy to backend.hcl (git-ignored) and use: terraform init -backend-config=backend.hcl
+# The bucket is created by infra/bootstrap (see its outputs).
+bucket       = "sa-weather-tf-state-123456789012"
+key          = "sa-weather/dev.tfstate"
+region       = "af-south-1"
+encrypt      = true
+use_lockfile = true # S3 native locking, no DynamoDB table needed

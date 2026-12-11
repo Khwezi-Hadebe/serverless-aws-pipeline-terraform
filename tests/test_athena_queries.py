@@ -68,7 +68,8 @@ def test_solar_maths(curated_dir: Path) -> None:
     record = dict(zip(result.columns, result.rows[0], strict=True))
     # 13 sunny hours x 600 W/m2 = 7.8 kWh/m2 a day; x 5 kWp x 0.75 = 29.25 kWh.
     assert record["peak_sun_hours"] == pytest.approx(7.8)
-    assert record["est_5kw_daily_kwh"] == pytest.approx(29.2, abs=0.1)
+    # ROUND(29.25, 1) may give 29.2 or 29.3 depending on float summation order.
+    assert record["est_5kw_daily_kwh"] == pytest.approx(29.25, abs=0.06)
 
 
 def test_degree_days(curated_dir: Path) -> None:

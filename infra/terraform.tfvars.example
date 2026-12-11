@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (git-ignored). Every value has a sensible default;
+# override only what you need.
+aws_region  = "af-south-1"
+project     = "sa-weather"
+environment = "dev"
+
+# Let `terraform destroy` remove the lake bucket with its data (handy for a demo account).
+lake_force_destroy = true

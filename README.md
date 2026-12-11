@@ -100,12 +100,61 @@ Parquet, as a stand-in for Athena. It isn't Athena: I kept the SQL to functions 
 engines share (no integer division, no engine-specific date formatting), and the tests
 run every file through DuckDB so a typo shows up before it reaches AWS.
 
+## Infrastructure (Terraform)
+
+Everything in AWS is defined in `infra/`, one file per part of the pipeline:
+
+| File | Creates |
+|---|---|
+| `storage.tf` | Three private buckets (lake, Athena results, Glue artifacts) via `modules/private_bucket`: public access blocked, encrypted, TLS-only, ACLs off |
+| `lambda.tf` | The Node.js 22 Lambda (arm64), its log group, an IAM role that can only `PutObject` under `raw/`, and an EventBridge Scheduler rule at 03:00 South African time |
+| `glue.tf` | Glue database, a crawler for the raw zone, the curated table (columns read from `glue/schemas/hourly_weather.json`, partition projection on), the PySpark job (Glue 5.0, 2 workers) and a daily workflow: crawler, then job |
+| `athena.tf` | An Athena workgroup with a 1 GiB per-query scan limit, and every file in `athena/queries/` as a saved query |
+| `bootstrap/` | One-time setup: the Terraform state bucket, GitHub's OIDC provider and the deploy role |
+
+Some choices I made on purpose:
+
+- **Region `af-south-1` (Cape Town)** by default, so the data stays in South Africa. It
+  is an opt-in region, so it has to be enabled in the account first.
+- **The raw zone is crawled; the curated table is defined in code.** New `ingest_date`
+  folders appear in the catalog by themselves, while the curated schema stays reviewable
+  in a pull request. Partition projection means Athena works out the daily partitions
+  from the date, so nothing has to register them.
+- **No long-lived AWS keys.** GitHub Actions gets short-lived credentials through OIDC,
+  and only jobs running in this repository's `production` environment can assume the role.
+- **State in S3 with native locking** (`use_lockfile`, Terraform 1.10+), so no DynamoDB table.
+
+`infra/tests/pipeline.tftest.hcl` tests the configuration with **mocked AWS providers**:
+it checks naming, the Lambda runtime and bucket wiring, that the table's columns match
+the schema file, that every SQL file becomes a saved query, the Athena cost guard, that
+buckets block public access, and that a bad `environment` value is rejected. It needs no
+AWS account.
+
+## CI/CD (GitHub Actions)
+
+`.github/workflows/ci-cd.yml` runs on every push and pull request:
+
+```mermaid
+flowchart LR
+    A[lambda: tsc, ESLint, Prettier, Vitest, esbuild] --> D
+    B[glue: Ruff, pytest with local Spark and DuckDB] --> D
+    C[terraform: fmt, validate, test with mocks] --> D
+    D{push to main and<br/>AWS connected?} -->|yes| E[deploy: OIDC role, terraform plan, apply]
+    D -->|no| F[skip deploy]
+```
+
+The deploy job only runs when the repository variable `AWS_DEPLOY_ROLE_ARN` is set, so
+the pipeline stays green on a fork or before AWS is connected. It reuses the Lambda
+bundle the test job built, so what was tested is what ships.
+
 ## Project layout
 
 ```
 lambda/          TypeScript ingestion Lambda and its tests
 glue/            PySpark: weather_etl package, Glue job entry point, curated schema
 athena/queries/  Athena SQL (also run locally with DuckDB)
+infra/           Terraform: main stack, private_bucket module, tests, bootstrap/
+.github/         GitHub Actions CI/CD
 local/           local stand-ins: Spark runner for the Glue job, DuckDB runner for Athena
 tests/           pytest tests for the transform and the SQL
 data/            local "data lake" (git-ignored)
@@ -113,13 +162,13 @@ data/            local "data lake" (git-ignored)
 
 ## Running it locally
 
-Prerequisites: Node.js 22, [uv](https://docs.astral.sh/uv/) and Java 17 or 21 (for
-local Spark). No database or Docker needed, and no AWS account.
+Prerequisites: Node.js 22, [uv](https://docs.astral.sh/uv/), Java 17 or 21 (for
+local Spark) and Terraform 1.10 or later. No database or Docker needed, and no AWS account.
 
 ```bash
 make setup       # npm ci + uv sync (Python 3.12 venv in .venv)
-make test        # Vitest and pytest
-make lint        # tsc, ESLint, Prettier, Ruff
+make test        # Vitest, pytest and terraform test (mocked AWS)
+make lint        # tsc, ESLint, Prettier, Ruff, terraform fmt
 make pipeline    # backfill 2025 -> Spark transform -> DuckDB queries (about 2 minutes)
 ```
 
