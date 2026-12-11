@@ -6,7 +6,7 @@ YEAR       ?= 2025
 PY         := PYTHONPATH=glue uv run python
 PY_SRC     := glue local tests
 
-.PHONY: help setup test lint format build ingest backfill transform query pipeline \
+.PHONY: help setup test lint format build ingest backfill transform query charts pipeline \
         tf-init tf-test tf-plan clean
 
 help:  ## Show this help
@@ -47,7 +47,10 @@ transform:  ## Run the Glue PySpark transform locally: raw JSON -> curated Parqu
 query:  ## Run the Athena SQL locally with DuckDB; writes docs/results/
 	$(PY) local/athena_local.py
 
-pipeline: backfill transform query  ## The whole pipeline, locally, for YEAR
+charts:  ## Draw the README charts into docs/images/ from the local results
+	PYTHONPATH=glue:local uv run python local/charts.py
+
+pipeline: backfill transform query charts  ## The whole pipeline, locally, for YEAR
 
 tf-init:  ## Initialise Terraform without a backend (enough for validate and test)
 	cd infra && terraform init -backend=false -input=false
